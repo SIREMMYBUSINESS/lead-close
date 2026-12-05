@@ -139,3 +139,7 @@ dmypy.json
 # Bolt
 .bolt/
 .env
+
+# Production environment files must never be committed
+.env.production
+.env.production.*

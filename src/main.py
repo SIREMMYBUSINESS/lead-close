@@ -1,20 +1,17 @@
 import os
 import json
 import time
+import logging
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
-from functools import lru_cache
-from typing import Optional, List
+from typing import List
 
 import numpy as np
-import requests
 import tensorflow as tf
-from fastapi import FastAPI, Depends, HTTPException, status, Request
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from jose import jwt, jwk
-from jose.utils import base64url_decode
+from fastapi import FastAPI, Depends, HTTPException, Request
+from src.auth.dependencies import AUTH0_DOMAIN, AUTH0_AUDIENCE, get_current_user
 from pydantic import BaseModel
 from redis import Redis
 from sqlalchemy import create_engine, Column, Integer, String, Float, text
@@ -23,6 +20,8 @@ from sqlalchemy.orm import sessionmaker, declarative_base, Session
 # -----------------------------------------------------------------------------
 # App bootstrap
 # -----------------------------------------------------------------------------
+
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="LeadClose AI - ML & Email Backend")
 
@@ -71,65 +70,6 @@ if __name__ == "__main__":
 # -----------------------------------------------------------------------------
 # Auth0 setup
 # -----------------------------------------------------------------------------
-AUTH0_DOMAIN = os.getenv("AUTH0_DOMAIN", "").strip()
-AUTH0_AUDIENCE = os.getenv("AUTH0_API_AUDIENCE", "").strip()
-ALGORITHMS = ["RS256"]
-http_bearer = HTTPBearer(auto_error=False)
-
-def _raise_unauthorized(detail="Unauthorized"):
-    raise HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail=detail,
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
-@lru_cache(maxsize=1)
-def get_jwks() -> dict:
-    if not AUTH0_DOMAIN:
-        return {}
-    url = f"https://{AUTH0_DOMAIN}/.well-known/jwks.json"
-    resp = requests.get(url, timeout=10)
-    resp.raise_for_status()
-    return resp.json()
-
-def verify_jwt(token: str) -> dict:
-    if not AUTH0_DOMAIN or not AUTH0_AUDIENCE:
-        return {"sub": "dev-user", "scope": ""}
-    unverified_header = jwt.get_unverified_header(token)
-    kid = unverified_header.get("kid")
-    jwks = get_jwks()
-    keys = jwks.get("keys", [])
-    public_key = None
-    for key in keys:
-        if key.get("kid") == kid:
-            public_key = jwk.construct(key)
-            break
-    if public_key is None:
-        _raise_unauthorized("Invalid token header (kid).")
-    message, encoded_sig = token.rsplit(".", 1)
-    decoded_sig = base64url_decode(encoded_sig.encode("utf-8"))
-    if not public_key.verify(message.encode("utf-8"), decoded_sig):
-        _raise_unauthorized("Invalid token signature.")
-    issuer = f"https://{AUTH0_DOMAIN}/"
-    payload = jwt.decode(
-        token,
-        public_key,
-        algorithms=ALGORITHMS,
-        audience=AUTH0_AUDIENCE,
-        issuer=issuer,
-    )
-    return payload
-
-async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(http_bearer)):
-    if credentials is None or credentials.scheme.lower() != "bearer":
-        _raise_unauthorized("Missing bearer token.")
-    try:
-        return verify_jwt(credentials.credentials)
-    except HTTPException:
-        raise
-    except Exception:
-        _raise_unauthorized("Invalid token.")
-
 # -----------------------------------------------------------------------------
 # Database setup
 # -----------------------------------------------------------------------------
@@ -208,10 +148,6 @@ class PredictionInput(BaseModel):
 class PredictionOutput(BaseModel):
     result: float
 
-class RedisSetRequest(BaseModel):
-    key: str
-    value: str
-
 # -----------------------------------------------------------------------------
 # Dependencies
 # -----------------------------------------------------------------------------
@@ -249,13 +185,14 @@ async def health_check():
     }
 
 @app.get("/db-test")
-def db_test():
+def db_test(user: dict = Depends(get_current_user)):
     try:
         with engine.connect() as conn:
             r = conn.execute(text("SELECT 1")).scalar()
         return {"status": "Database OK", "result": int(r)}
-    except Exception as e:
-        return {"status": "Database ERROR", "error": str(e)}
+    except Exception:
+        logger.exception("Database diagnostic check failed")
+        raise HTTPException(status_code=503, detail="Database health check failed")
 
 @app.post("/nim-agent")
 async def nim_agent(request: Request, user: dict = Depends(get_current_user)):
@@ -430,19 +367,6 @@ async def score_lead(
     return response
 
 # -----------------------------------------------------------------------------
-# Redis helper endpoints
-# -----------------------------------------------------------------------------
-@app.get("/redis/get/{key}")
-async def redis_get(key: str, user: dict = Depends(get_current_user)):
-    value = redis_client.get(key)
-    return {"key": key, "value": value}
-
-@app.post("/redis/set")
-async def redis_set(data: RedisSetRequest, user: dict = Depends(get_current_user)):
-    redis_client.set(data.key, data.value)
-    return {"status": "ok", "key": data.key, "value": data.value}
-
-# -----------------------------------------------------------------------------
 # Sprint 6: Autonomous Agent Orchestration
 # -----------------------------------------------------------------------------
 from src.email.sprint6_routes import router as sprint6_router
@@ -455,7 +379,7 @@ from src.health_monitor import get_health_monitor, get_metrics_collector, get_al
 
 
 @app.get("/health/detailed")
-async def health_detailed():
+async def health_detailed(user: dict = Depends(get_current_user)):
     """Detailed health check with all components."""
     monitor = get_health_monitor()
     health = await monitor.get_system_health()
@@ -477,21 +401,21 @@ async def health_detailed():
 
 
 @app.get("/metrics")
-async def prometheus_metrics():
+async def prometheus_metrics(user: dict = Depends(get_current_user)):
     """Prometheus-compatible metrics endpoint."""
     collector = get_metrics_collector()
     return collector.get_prometheus_format()
 
 
 @app.get("/metrics/json")
-async def json_metrics():
+async def json_metrics(user: dict = Depends(get_current_user)):
     """JSON metrics for dashboards."""
     collector = get_metrics_collector()
     return collector.get_json_metrics()
 
 
 @app.get("/alerts")
-async def get_alerts():
+async def get_alerts(user: dict = Depends(get_current_user)):
     """Get recent system alerts."""
     manager = get_alert_manager()
     return {"alerts": manager.get_recent_alerts()}
