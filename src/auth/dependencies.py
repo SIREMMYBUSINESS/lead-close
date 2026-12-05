@@ -11,7 +11,7 @@ from jose.utils import base64url_decode
 
 AUTH0_DOMAIN = os.getenv("AUTH0_DOMAIN", "").strip()
 AUTH0_AUDIENCE = os.getenv("AUTH0_API_AUDIENCE", "").strip()
-ENVIRONMENT = os.getenv("ENV", "development").strip().lower()
+ENVIRONMENT = os.getenv("ENV", "production").strip().lower()
 def auth_disabled_from_env(value: Optional[str]) -> bool:
     return (value or "false").strip().lower() == "true"
 

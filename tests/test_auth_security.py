@@ -23,9 +23,11 @@ class AuthenticationSecurityTests(unittest.TestCase):
                 {"sub": "dev-user", "scope": ""},
             )
 
-    def test_production_rejects_auth_bypass(self):
-        with self.assertRaises(RuntimeError):
-            dependencies.validate_auth_settings(True, "production")
+    def test_production_and_unspecified_environment_reject_auth_bypass(self):
+        for environment in ("production", "staging", ""):
+            with self.subTest(environment=environment):
+                with self.assertRaises(RuntimeError):
+                    dependencies.validate_auth_settings(True, environment)
 
     def test_bypass_requires_an_explicit_true_value(self):
         self.assertFalse(dependencies.auth_disabled_from_env(None))
