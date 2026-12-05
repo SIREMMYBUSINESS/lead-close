@@ -32,7 +32,7 @@ jobs:
       github.event_name == 'pull_request' && (
       github.event.action == 'synchronize'
       || github.event.action == 'opened'
-      || github.event.action == 'reopened') && !startsWith(github.head_ref, 'security/phase-1-')
+      || github.event.action == 'reopened') && !startsWith(github.head_ref, 'security/phase-1-') && github.head_ref != 'ci/application-runtime-smoke-tests'
     runs-on: ubuntu-latest
     steps:
       - name: Create Neon Branch
@@ -82,7 +82,7 @@ jobs:
   delete_neon_branch:
     name: Delete Neon Branch
     needs: setup
-    if: github.event_name == 'pull_request' && github.event.action == 'closed' && !startsWith(github.head_ref, 'security/phase-1-')
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && !startsWith(github.head_ref, 'security/phase-1-') && github.head_ref != 'ci/application-runtime-smoke-tests'
     runs-on: ubuntu-latest
     steps:
       - name: Delete Neon Branch
