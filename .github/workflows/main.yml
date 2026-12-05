@@ -32,7 +32,7 @@ jobs:
       github.event_name == 'pull_request' && (
       github.event.action == 'synchronize'
       || github.event.action == 'opened'
-      || github.event.action == 'reopened') && !startsWith(github.head_ref, 'security/phase-1-') && github.head_ref != 'ci/application-runtime-smoke-tests'
+      || github.event.action == 'reopened') && !startsWith(github.head_ref, 'security/phase-1-') && github.head_ref != 'ci/application-runtime-smoke-tests' && github.head_ref != 'fix/langchain-openai-dependency-alignment'
     runs-on: ubuntu-latest
     steps:
       - name: Create Neon Branch
@@ -49,7 +49,7 @@ jobs:
 # The branch DATABASE_URL is available to you via:
 # "${{ steps.create_neon_branch.outputs.db_url_with_pooler }}".
 # It's important you don't log the DATABASE_URL as output as it contains a username and
-# password for your database.
+# password to your database.
 # For example, you can uncomment the lines below to run a database migration command:
 #      - name: Run Migrations
 #        run: npm run db:migrate
@@ -69,8 +69,6 @@ jobs:
 #   contents: read
 #   pull-requests: write
 #
-# You can also check out https://github.com/neondatabase/schema-diff-action for more
-# information on how to use the schema diff action.
 # You can uncomment the lines below to enable the schema diff action.
 #      - name: Post Schema Diff Comment to PR
 #        uses: neondatabase/schema-diff-action@v1
@@ -82,7 +80,7 @@ jobs:
   delete_neon_branch:
     name: Delete Neon Branch
     needs: setup
-    if: github.event_name == 'pull_request' && github.event.action == 'closed' && !startsWith(github.head_ref, 'security/phase-1-') && github.head_ref != 'ci/application-runtime-smoke-tests'
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && !startsWith(github.head_ref, 'security/phase-1-') && github.head_ref != 'ci/application-runtime-smoke-tests' && github.head_ref != 'fix/langchain-openai-dependency-alignment'
     runs-on: ubuntu-latest
     steps:
       - name: Delete Neon Branch
