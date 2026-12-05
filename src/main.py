@@ -7,12 +7,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
 from typing import List
+from urllib.parse import urlsplit
 
 import numpy as np
 import tensorflow as tf
 from fastapi import FastAPI, Depends, HTTPException, Request
 from src.auth.dependencies import AUTH0_DOMAIN, AUTH0_AUDIENCE, get_current_user
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from redis import Redis
 from sqlalchemy import create_engine, Column, Integer, String, Float, text
 from sqlalchemy.orm import sessionmaker, declarative_base, Session
@@ -25,24 +26,39 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="LeadClose AI - ML & Email Backend")
 
-# CORS - Must be configured before routes
-_default_origins = [
-    "https://zp1v56uxy8rdx5ypatb0ockcb9tr6a-oci3--5173--96435430.local-credentialless.webcontainer-api.io",
-    "https://startling-vacherin-1cbe0f.netlify.app",
-    "http://localhost:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:5173",
-    "http://127.0.0.1:3000",
-]
+# CORS origins are explicit deployment configuration. Local origins are
+# enabled only for local/test environments and never leak into staging/production.
+def _configured_cors_origins() -> list[str]:
+    environment = os.getenv("ENV", "production").strip().lower()
+    raw_origins = os.getenv("FRONTEND_ORIGINS", "")
+    origins = [item.strip().rstrip("/") for item in raw_origins.split(",") if item.strip()]
+    if environment in {"development", "dev", "local", "test"}:
+        origins.extend([
+            "http://localhost:5173",
+            "http://localhost:3000",
+            "http://127.0.0.1:5173",
+            "http://127.0.0.1:3000",
+        ])
 
-# Get additional origins from environment
-_frontend_env = os.getenv("FRONTEND_ORIGINS", "")
-if _frontend_env:
-    _env_origins = [o.strip().rstrip("/") for o in _frontend_env.split(",") if o.strip()]
-    _default_origins.extend(_env_origins)
+    validated = []
+    for origin in origins:
+        parsed = urlsplit(origin)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.netloc
+            or parsed.username
+            or parsed.password
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise RuntimeError("FRONTEND_ORIGINS contains an invalid origin")
+        if origin not in validated:
+            validated.append(origin)
+    return validated
 
-# Remove duplicates while preserving order
-allow_origins = list(dict.fromkeys([o.rstrip("/") for o in _default_origins]))
+
+allow_origins = _configured_cors_origins()
 
 app.add_middleware(
     CORSMiddleware,
@@ -61,11 +77,6 @@ app.add_middleware(
     expose_headers=["X-Total-Count"],
     max_age=600,
 )
-
-if __name__ == "__main__":
-    # Railway injects PORT env var, fallback to 8000 for local dev
-    port = int(os.getenv("PORT", 8000))
-    uvicorn.run("src.main:app", host="0.0.0.0", port=port, reload=False)
 
 # -----------------------------------------------------------------------------
 # Auth0 setup
@@ -89,11 +100,7 @@ class Prediction(Base):
     user_id = Column(String, index=True)
     created_at = Column(String, default=lambda: datetime.utcnow().isoformat())
 
-try:
-    Base.metadata.create_all(bind=engine)
-except Exception:
-    pass
-
+# Schema changes are managed exclusively by Alembic migrations.
 # -----------------------------------------------------------------------------
 # Redis setup
 # -----------------------------------------------------------------------------
@@ -143,7 +150,8 @@ def _run_nim(payload: dict):
 # Pydantic schemas
 # -----------------------------------------------------------------------------
 class PredictionInput(BaseModel):
-    features: List[float]
+    # The model architecture has a fixed input shape of ten features.
+    features: List[float] = Field(min_length=10, max_length=10)
 
 class PredictionOutput(BaseModel):
     result: float
@@ -270,20 +278,20 @@ app.include_router(sprint4_router)
 # -----------------------------------------------------------------------------
 
 class LeadScoreRequest(BaseModel):
-    lead_id: str
-    lead_score: float = 50
-    email_open_rate: float = 0
-    email_click_rate: float = 0
-    email_reply_rate: float = 0
-    meetings_scheduled: int = 0
-    calls_completed: int = 0
-    industry: str = ""
-    company_size: str = ""
-    job_title: str = ""
-    source: str = ""
-    days_since_created: int = 0
-    engagement_events: int = 0
-    website_visits: int = 0
+    lead_id: str = Field(min_length=1, max_length=128)
+    lead_score: float = Field(default=50, ge=0, le=100, allow_inf_nan=False)
+    email_open_rate: float = Field(default=0, ge=0, le=1, allow_inf_nan=False)
+    email_click_rate: float = Field(default=0, ge=0, le=1, allow_inf_nan=False)
+    email_reply_rate: float = Field(default=0, ge=0, le=1, allow_inf_nan=False)
+    meetings_scheduled: int = Field(default=0, ge=0, le=1_000_000)
+    calls_completed: int = Field(default=0, ge=0, le=1_000_000)
+    industry: str = Field(default="", max_length=100)
+    company_size: str = Field(default="", max_length=100)
+    job_title: str = Field(default="", max_length=255)
+    source: str = Field(default="", max_length=100)
+    days_since_created: int = Field(default=0, ge=0, le=365_000)
+    engagement_events: int = Field(default=0, ge=0, le=10_000_000)
+    website_visits: int = Field(default=0, ge=0, le=10_000_000)
 
 class LeadScoreResponse(BaseModel):
     lead_id: str
@@ -456,159 +464,7 @@ async def add_timing_header(request: Request, call_next):
 
     return response
 
-
-# API Documentation Schema
-@app.get("/openapi.json")
-async def get_openapi_schema():
-    """Extended OpenAPI schema with all endpoints documented."""
-    return {
-        "openapi": "3.0.0",
-        "info": {
-            "title": "LeadClose AI API",
-            "version": "1.0.0",
-            "description": "Autonomous Lead-to-Close AI Agent Platform",
-            "contact": {"name": "API Support", "email": "support@leadclose.ai"},
-        },
-        "servers": [
-            {"url": "/", "description": "Current server"},
-        ],
-        "paths": {
-            "/health": {
-                "get": {
-                    "summary": "Basic health check",
-                    "responses": {"200": {"description": "Healthy"}},
-                }
-            },
-            "/health/detailed": {
-                "get": {
-                    "summary": "Detailed health with component checks",
-                    "tags": ["Health"],
-                    "responses": {
-                        "200": {
-                            "description": "System health status",
-                            "content": {
-                                "application/json": {
-                                    "schema": {
-                                        "type": "object",
-                                        "properties": {
-                                            "status": {"type": "string"},
-                                            "checks": {"type": "array"},
-                                            "uptime_seconds": {"type": "integer"},
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "/metrics": {
-                "get": {
-                    "summary": "Prometheus metrics",
-                    "tags": ["Metrics"],
-                    "responses": {"200": {"description": "Prometheus text format"}}
-                }
-            },
-            "/leads/score": {
-                "post": {
-                    "summary": "Score a lead using ML model",
-                    "tags": ["AI"],
-                    "requestBody": {
-                        "content": {
-                            "application/json": {
-                                "schema": {"$ref": "#/components/schemas/LeadScoreRequest"}
-                            }
-                        }
-                    },
-                    "responses": {
-                        "200": {
-                            "description": "Lead score result",
-                            "content": {
-                                "application/json": {
-                                    "schema": {"$ref": "#/components/schemas/LeadScoreResponse"}
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "/agents/pipeline/new-lead": {
-                "post": {
-                    "summary": "Execute new lead pipeline",
-                    "description": "Enrich -> Score -> Draft Email -> CRM Sync",
-                    "tags": ["Agents"],
-                    "requestBody": {
-                        "content": {
-                            "application/json": {
-                                "schema": {"$ref": "#/components/schemas/NewLeadPipelineRequest"}
-                            }
-                        }
-                    },
-                    "responses": {
-                        "200": {"description": "Pipeline execution result"}
-                    }
-                }
-            },
-            "/agents/pipeline/reply": {
-                "post": {
-                    "summary": "Process reply from lead",
-                    "tags": ["Agents"],
-                    "responses": {"200": {"description": "Reply analysis"}}
-                }
-            },
-            "/agents/pipeline/call-analysis": {
-                "post": {
-                    "summary": "Analyze completed call",
-                    "tags": ["Agents"],
-                    "responses": {"200": {"description": "Call analysis"}}
-                }
-            },
-            "/agents/status": {
-                "get": {
-                    "summary": "Get agent system status",
-                    "tags": ["Agents"],
-                }
-            },
-        },
-        "components": {
-            "schemas": {
-                "LeadScoreRequest": {
-                    "type": "object",
-                    "properties": {
-                        "lead_id": {"type": "string"},
-                        "lead_score": {"type": "number"},
-                        "email_open_rate": {"type": "number"},
-                        "industry": {"type": "string"},
-                    }
-                },
-                "LeadScoreResponse": {
-                    "type": "object",
-                    "properties": {
-                        "lead_id": {"type": "string"},
-                        "score": {"type": "integer"},
-                        "status": {"type": "string"},
-                        "reply_probability": {"type": "number"},
-                        "priority": {"type": "string"},
-                    }
-                },
-                "NewLeadPipelineRequest": {
-                    "type": "object",
-                    "properties": {
-                        "lead_id": {"type": "string"},
-                        "lead_name": {"type": "string"},
-                        "email": {"type": "string"},
-                        "company": {"type": "string"},
-                    },
-                    "required": ["lead_id", "lead_name", "email", "company"]
-                }
-            }
-        },
-        "tags": [
-            {"name": "Health", "description": "System health monitoring"},
-            {"name": "Metrics", "description": "Prometheus and JSON metrics"},
-            {"name": "AI", "description": "AI and ML endpoints"},
-            {"name": "Agents", "description": "Autonomous agent orchestration"},
-            {"name": "Email", "description": "Email automation"},
-            {"name": "CRM", "description": "CRM integration"},
-        ]
-    }
+# Run only after the complete application and all routes are registered.
+if __name__ == "__main__":
+    port = int(os.getenv("PORT", "8000"))
+    uvicorn.run("src.main:app", host="0.0.0.0", port=port, reload=False)
