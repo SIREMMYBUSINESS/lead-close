@@ -12,7 +12,11 @@ from jose.utils import base64url_decode
 AUTH0_DOMAIN = os.getenv("AUTH0_DOMAIN", "").strip()
 AUTH0_AUDIENCE = os.getenv("AUTH0_API_AUDIENCE", "").strip()
 ENVIRONMENT = os.getenv("ENV", "development").strip().lower()
-AUTH_DISABLED = os.getenv("AUTH_DISABLED", "false").strip().lower() == "true"
+def auth_disabled_from_env(value: Optional[str]) -> bool:
+    return (value or "false").strip().lower() == "true"
+
+
+AUTH_DISABLED = auth_disabled_from_env(os.getenv("AUTH_DISABLED"))
 ALGORITHMS = ["RS256"]
 http_bearer = HTTPBearer(auto_error=False)
 

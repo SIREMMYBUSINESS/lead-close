@@ -6,11 +6,9 @@ import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from datetime import datetime
-from functools import lru_cache
 from typing import List
 
 import numpy as np
-import requests
 import tensorflow as tf
 from fastapi import FastAPI, Depends, HTTPException, Request
 from src.auth.dependencies import AUTH0_DOMAIN, AUTH0_AUDIENCE, get_current_user

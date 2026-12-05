@@ -27,18 +27,10 @@ class AuthenticationSecurityTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             dependencies.validate_auth_settings(True, "production")
 
-    def test_bypass_is_not_enabled_by_default(self):
-        self.assertEqual(
-            os_default_auth_disabled(),
-            False,
-        )
-
-
-def os_default_auth_disabled():
-    # Exercise the documented default without depending on the runner environment.
-    from unittest.mock import patch
-    with patch.dict("os.environ", {}, clear=True):
-        return "true".strip().lower() == "true"
+    def test_bypass_requires_an_explicit_true_value(self):
+        self.assertFalse(dependencies.auth_disabled_from_env(None))
+        self.assertFalse(dependencies.auth_disabled_from_env("false"))
+        self.assertTrue(dependencies.auth_disabled_from_env("true"))
 
 
 if __name__ == "__main__":
