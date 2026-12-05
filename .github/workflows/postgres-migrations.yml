@@ -1,0 +1,88 @@
+name: PostgreSQL migration validation
+
+on:
+  pull_request:
+    paths:
+      - "Alembic/**"
+      - "alembic.ini"
+      - ".github/workflows/postgres-migrations.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "Alembic/**"
+      - "alembic.ini"
+      - ".github/workflows/postgres-migrations.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    name: Upgrade, downgrade, and re-upgrade on PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: leadtoclose
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d leadtoclose"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/leadtoclose
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install migration dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "SQLAlchemy==2.0.23" "alembic==1.12.1" "psycopg2-binary==2.9.7"
+
+      - name: Upgrade to head
+        run: alembic upgrade head
+
+      - name: Verify migrated schema
+        run: |
+          python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, inspect
+
+          engine = create_engine(os.environ["DATABASE_URL"])
+          inspector = inspect(engine)
+          tables = set(inspector.get_table_names())
+          expected_tables = {
+              "alembic_version",
+              "leads",
+              "opportunities",
+              "activities",
+              "email_campaigns",
+              "predictions",
+          }
+          missing = expected_tables - tables
+          assert not missing, f"Missing migrated tables: {sorted(missing)}"
+
+          indexes = {item["name"] for item in inspector.get_indexes("predictions")}
+          expected_indexes = {"ix_predictions_id", "ix_predictions_user_id"}
+          missing_indexes = expected_indexes - indexes
+          assert not missing_indexes, f"Missing prediction indexes: {sorted(missing_indexes)}"
+          print("PostgreSQL schema and prediction indexes verified.")
+          PY
+
+      - name: Downgrade to base
+        run: alembic downgrade base
+
+      - name: Re-upgrade to head
+        run: alembic upgrade head
