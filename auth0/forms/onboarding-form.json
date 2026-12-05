@@ -1,0 +1,70 @@
+{
+  "form": {
+    "title": "Welcome to LeadClose AI",
+    "description": "Help us personalize your experience by providing some information about your company.",
+    "fields": [
+      {
+        "id": "company_name",
+        "type": "text",
+        "label": "Company Name",
+        "placeholder": "Enter your company name",
+        "required": true,
+        "validation": {
+          "minLength": 2,
+          "maxLength": 100
+        }
+      },
+      {
+        "id": "company_size",
+        "type": "select",
+        "label": "Company Size",
+        "required": true,
+        "options": [
+          { "value": "1-10", "label": "1-10 employees" },
+          { "value": "11-50", "label": "11-50 employees" },
+          { "value": "51-200", "label": "51-200 employees" },
+          { "value": "201-1000", "label": "201-1000 employees" },
+          { "value": "1000+", "label": "1000+ employees" }
+        ]
+      },
+      {
+        "id": "use_case",
+        "type": "select",
+        "label": "Primary Use Case",
+        "required": true,
+        "options": [
+          { "value": "lead_scoring", "label": "Lead Scoring & Qualification" },
+          { "value": "email_automation", "label": "Email Automation & Outreach" },
+          { "value": "sales_coaching", "label": "Sales Coaching & Training" },
+          { "value": "pipeline_management", "label": "Pipeline Management" },
+          { "value": "analytics", "label": "Sales Analytics & Reporting" },
+          { "value": "all", "label": "All Features" }
+        ]
+      },
+      {
+        "id": "integration_needs",
+        "type": "checkbox",
+        "label": "Integration Needs (Optional)",
+        "options": [
+          { "value": "salesforce", "label": "Salesforce" },
+          { "value": "hubspot", "label": "HubSpot" },
+          { "value": "pipedrive", "label": "Pipedrive" },
+          { "value": "gmail", "label": "Gmail/Google Workspace" },
+          { "value": "outlook", "label": "Outlook/Microsoft 365" },
+          { "value": "slack", "label": "Slack" },
+          { "value": "teams", "label": "Microsoft Teams" }
+        ]
+      }
+    ],
+    "submitButton": {
+      "text": "Complete Setup",
+      "style": "primary"
+    }
+  },
+  "styling": {
+    "theme": "dark",
+    "primaryColor": "#3B82F6",
+    "backgroundColor": "#1F2937",
+    "textColor": "#F9FAFB"
+  }
+}

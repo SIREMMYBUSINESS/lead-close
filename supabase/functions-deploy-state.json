@@ -1,0 +1,21 @@
+{
+  "projectId": "64054784",
+  "functions": {
+    "auth0-token-exchange": {
+      "hasChanged": false,
+      "hash": "ac86fe4506d999cfc3f361968a8d4f2b2de82f0c7003f9d673961856d3a313dc"
+    },
+    "lead-enrichment": {
+      "hasChanged": false,
+      "hash": "bcd624cc5b60f6a75ec7561cc8e54cf1087ecb8d110918e68d8c77855b51afe2"
+    },
+    "sendgrid-webhook": {
+      "hasChanged": false,
+      "hash": "3b4a2ad1fbf107e4cea25a3e6133f6709d36368c6b6ad15c7a734a428881a806"
+    },
+    "set-secure-cookie": {
+      "hasChanged": false,
+      "hash": "605c5d53f82781ca1eaad027817e8f53c2ab5af05485f14f5d2b95bb889379cf"
+    }
+  }
+}

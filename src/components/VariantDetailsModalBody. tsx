@@ -1,0 +1,88 @@
+// VariantDetailsModalBody.tsx
+import React from "react";
+import { Modal, Box, Typography, Divider } from "@mui/material";
+// If you’re using a chart library like Recharts or Chart.js, import here
+
+interface VariantDetailsModalBodyProps {
+  open: boolean;
+  onClose: () => void;
+  variantName: string;
+  sent: number;
+  opened: number;
+  openRate: number; // percentage
+  clickRate: number; // percentage
+  winner: boolean;
+  confidenceScore: number; // percentage
+}
+
+const VariantDetailsModalBody: React.FC<VariantDetailsModalBodyProps> = ({
+  open,
+  onClose,
+  variantName,
+  sent,
+  opened,
+  openRate,
+  clickRate,
+  winner,
+  confidenceScore,
+}) => {
+  return (
+    <Modal open={open} onClose={onClose}>
+      <Box
+        sx={{
+          position: "absolute",
+          top: "50%",
+          left: "50%",
+          transform: "translate(-50%, -50%)",
+          bgcolor: "background.paper",
+          boxShadow: 24,
+          p: 4,
+          borderRadius: 2,
+          width: 500,
+        }}
+      >
+        <Typography variant="h6" gutterBottom>
+          A/B Test Variant: {variantName}
+        </Typography>
+
+        <Divider sx={{ mb: 2 }} />
+
+        <Typography variant="body1">Sent: {sent}</Typography>
+        <Typography variant="body1">Opened: {opened}</Typography>
+        <Typography variant="body1">Open Rate: {openRate}%</Typography>
+        <Typography variant="body1">Click Rate: {clickRate}%</Typography>
+
+        <Divider sx={{ my: 2 }} />
+
+        <Typography variant="body1">
+          Winner Status: {winner ? "Winner ✅" : "Not Winner ❌"}
+        </Typography>
+        <Typography variant="body1">
+          Confidence Score: {confidenceScore}%
+        </Typography>
+
+        <Divider sx={{ my: 2 }} />
+
+        <Typography variant="subtitle1" gutterBottom>
+          Historical Performance
+        </Typography>
+        <Box
+          sx={{
+            height: 200,
+            bgcolor: "grey.100",
+            borderRadius: 1,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "text.secondary",
+          }}
+        >
+          {/* Placeholder for chart component */}
+          Chart goes here
+        </Box>
+      </Box>
+    </Modal>
+  );
+};
+
+export default VariantDetailsModalBody;

@@ -1,0 +1,76 @@
+{
+  "database": {
+    "host": "db.mwtsyckdmbjotygonqnb.supabase.co/",
+    "port": 5432,
+    "database": "postgres",
+    "username": "postgres",
+    "password": "081Bolarinde@",
+    "ssl_mode": "prefer"
+  },
+  "salesforce": {
+    "client_id": "",
+    "client_secret": "",
+    "username": "",
+    "password": "",
+    "security_token": "",
+    "sandbox": true
+  },
+  "twilio": {
+    "sendgrid_api_key": "",
+    "webhook_url": "",
+    "webhook_secret": ""
+  },
+  "openai": {
+    "api_key": "",
+    "model": "gpt-6",
+    "max_tokens": 1000,
+    "temperature": 0.7
+  },
+  "email": {
+    "from_email": "noreply@leadtoclose.ai",
+    "from_name": "Lead-to-Close AI",
+    "sender_name": "AI Sales Agent",
+    "reply_to": ""
+  },
+  "privacy": {
+    "epsilon": 1.0,
+    "delta": 1e-5,
+    "l2_norm_clip": 1.0,
+    "noise_multiplier": 1.1
+  },
+  "models": {
+    "lead_scoring_path": "models/lead_scoring.h5",
+    "sentiment_model_path": "models/sentiment_analysis.h5",
+    "negotiation_model_path": "models/negotiation_coach.h5",
+    "input_features": 15,
+    "model_update_frequency": 24
+  },
+  "training": {
+    "batch_size": 32,
+    "epochs": 50,
+    "learning_rate": 0.001,
+    "validation_split": 0.2,
+    "early_stopping_patience": 10
+  },
+  "logging": {
+    "level": "INFO",
+    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    "file_path": "logs/lead_to_close.log",
+    "max_file_size": 10485760,
+    "backup_count": 5
+  },
+  "api": {
+    "host": "0.0.0.0",
+    "port": 8000,
+    "debug": false,
+    "cors_origins": ["https://lucent-heliotrope-7765d8.netlify.app"],
+    "rate_limit": "100/minute"
+  },
+  "redis": {
+    "host": "",
+    "port": 6379,
+    "database": 0,
+    "password": "",
+    "ssl": false
+  }
+}
