@@ -28,7 +28,7 @@ import {
 import { useMediaPermissions } from '../hooks/useMediaPermissions';
 import MediaPermissionDialog from './MediaPermissionDialog';
 import VideoCallInterface from './VideoCallInterface';
-import { createCallSession, endCallSession } from '../services/callSessionService';
+import { createCallSession, endCallSession, listCompletedSessions, PastCallSession } from '../services/callSessionService';
 
 const RealTimeCoaching: React.FC = () => {
   const [isCallActive, setIsCallActive] = useState(false);
@@ -200,6 +200,21 @@ const RealTimeCoaching: React.FC = () => {
   };
 
   const [callSessionId, setCallSessionId] = useState<string>('');
+  const [pastSessions, setPastSessions] = useState<PastCallSession[]>([]);
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
+
+  const loadPastSessions = () => {
+    listCompletedSessions()
+      .then((sessions) => {
+        setPastSessions(sessions);
+        setSessionsError(null);
+      })
+      .catch((e) => setSessionsError(e.message || 'Could not load past sessions'));
+  };
+
+  useEffect(() => {
+    loadPastSessions();
+  }, []);
 
   const startCall = async () => {
     setIsCallActive(true);
@@ -216,9 +231,9 @@ const RealTimeCoaching: React.FC = () => {
 
   const endCall = () => {
     if (callSessionId) {
-      endCallSession(callSessionId, callDuration).catch((e) =>
-        console.error('Failed to finalize session:', e)
-      );
+      endCallSession(callSessionId, callDuration)
+        .then(() => loadPastSessions())
+        .catch((e) => console.error('Failed to finalize session:', e));
     }
     setIsCallActive(false);
     setIsMicOn(false);
@@ -363,6 +378,43 @@ const RealTimeCoaching: React.FC = () => {
                     </div>
                   </div>
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* Past Sessions */}
+          <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
+            <h2 className="text-lg font-semibold text-white mb-4 flex items-center">
+              <Clock className="w-5 h-5 mr-2 text-blue-500" />
+              Completed Call Sessions
+            </h2>
+            {sessionsError ? (
+              <p className="text-red-400 text-sm">{sessionsError}</p>
+            ) : pastSessions.length === 0 ? (
+              <p className="text-gray-400 text-sm">
+                No completed call sessions yet. Finish a call and it will appear here with its date and duration.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {pastSessions.map((session) => (
+                  <div key={session.id} className="flex items-center justify-between p-3 bg-gray-700/50 rounded-lg">
+                    <div>
+                      <p className="text-white text-sm font-medium">
+                        {new Date(session.started_at).toLocaleDateString(undefined, {
+                          year: 'numeric', month: 'short', day: 'numeric'
+                        })}
+                      </p>
+                      <p className="text-gray-400 text-xs">
+                        {new Date(session.started_at).toLocaleTimeString(undefined, {
+                          hour: '2-digit', minute: '2-digit'
+                        })} · {session.coaching_mode} mode
+                      </p>
+                    </div>
+                    <span className="text-blue-400 text-sm font-semibold">
+                      {formatDuration(session.duration_seconds)}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
           </div>

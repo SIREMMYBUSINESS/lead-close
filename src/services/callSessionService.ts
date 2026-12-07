@@ -6,6 +6,25 @@ export interface CallSessionRecord {
   coaching_mode: string;
 }
 
+export interface PastCallSession {
+  id: string;
+  coaching_mode: string;
+  duration_seconds: number;
+  started_at: string;
+}
+
+export async function listCompletedSessions(limit = 20): Promise<PastCallSession[]> {
+  const { data, error } = await supabase
+    .from('call_sessions')
+    .select('id, coaching_mode, duration_seconds, started_at')
+    .eq('status', 'completed')
+    .order('started_at', { ascending: false })
+    .limit(limit);
+
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
 export async function createCallSession(coachingMode: 'silent' | 'whisper' | 'visual'): Promise<CallSessionRecord> {
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   if (userError || !user) {
