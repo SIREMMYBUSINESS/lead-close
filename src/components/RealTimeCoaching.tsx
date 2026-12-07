@@ -28,7 +28,7 @@ import {
 import { useMediaPermissions } from '../hooks/useMediaPermissions';
 import MediaPermissionDialog from './MediaPermissionDialog';
 import VideoCallInterface from './VideoCallInterface';
-import { sprint4Service } from '../services/sprint4Service';
+import { createCallSession, endCallSession } from '../services/callSessionService';
 
 const RealTimeCoaching: React.FC = () => {
   const [isCallActive, setIsCallActive] = useState(false);
@@ -207,14 +207,19 @@ const RealTimeCoaching: React.FC = () => {
     setIsVideoOn(true);
     setCallDuration(0);
     try {
-      const session = await sprint4Service.createCallSession({ coaching_mode: coachingMode });
-      setCallSessionId(session.session_id);
+      const session = await createCallSession(coachingMode);
+      setCallSessionId(session.id);
     } catch (e) {
       console.error('Session creation error:', e);
     }
   };
 
   const endCall = () => {
+    if (callSessionId) {
+      endCallSession(callSessionId, callDuration).catch((e) =>
+        console.error('Failed to finalize session:', e)
+      );
+    }
     setIsCallActive(false);
     setIsMicOn(false);
     setIsVideoOn(false);
