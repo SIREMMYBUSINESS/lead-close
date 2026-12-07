@@ -190,9 +190,34 @@ export const optimizationService = {
     return apiPost('/ai/optimization/ab-test/generate-variants', req);
   },
 
-  /** Get revenue intelligence summary */
+  /** Get revenue intelligence summary, computed from stored attribution and prediction data */
   async getRevenueIntelligence(): Promise<RevenueIntelligence> {
-    return apiGet('/ai/optimization/revenue-intelligence');
+    const [attributionRes, predictionsRes] = await Promise.all([
+      supabase
+        .from('revenue_attribution')
+        .select('pipeline_generated, meetings_booked, revenue_influenced, ai_conversion_score, avg_response_time_hours, outreach_efficiency_score'),
+      supabase
+        .from('conversion_predictions')
+        .select('reply_probability'),
+    ]);
+
+    if (attributionRes.error) throw new Error(attributionRes.error.message);
+    if (predictionsRes.error) throw new Error(predictionsRes.error.message);
+
+    const rows = attributionRes.data ?? [];
+    const predictions = predictionsRes.data ?? [];
+    const n = rows.length || 1;
+    const avg = (sum: number, count: number) => (count > 0 ? sum / count : 0);
+
+    return {
+      pipeline_generated: rows.reduce((s, r) => s + (r.pipeline_generated || 0), 0),
+      meetings_booked: rows.reduce((s, r) => s + (r.meetings_booked || 0), 0),
+      revenue_influenced: rows.reduce((s, r) => s + (r.revenue_influenced || 0), 0),
+      ai_conversion_score: Math.round(avg(rows.reduce((s, r) => s + (r.ai_conversion_score || 0), 0), rows.length)),
+      avg_reply_probability: Math.round(avg(predictions.reduce((s, r) => s + (r.reply_probability || 0), 0), predictions.length)),
+      avg_response_time_hours: Math.round(avg(rows.reduce((s, r) => s + (r.avg_response_time_hours || 0), 0), rows.length) * 10) / 10,
+      outreach_efficiency_score: Math.round(avg(rows.reduce((s, r) => s + (r.outreach_efficiency_score || 0), 0), rows.length)),
+    };
   },
 
   /** Get optimization history */

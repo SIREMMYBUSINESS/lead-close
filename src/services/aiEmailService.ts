@@ -204,7 +204,14 @@ export const aiEmailService = {
    * Get recent AI-generated emails
    */
   async getGeneratedEmails(limit: number = 20): Promise<GeneratedEmailRecord[]> {
-    return apiGet<GeneratedEmailRecord[]>(`/ai/generated-emails?limit=${limit}`);
+    const { data, error } = await supabase
+      .from('ai_generated_emails')
+      .select('id, lead_name, company, industry, personalization_level, email_type, subject, cta, tone, confidence_score, quality_score, spam_risk, is_recommended, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (error) throw new Error(error.message);
+    return (data ?? []) as GeneratedEmailRecord[];
   },
 
   /**
